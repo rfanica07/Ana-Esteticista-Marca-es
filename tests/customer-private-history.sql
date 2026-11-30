@@ -19,10 +19,10 @@ begin
  values(b.customer_id,b.service_id,b.customer_name,b.phone,b.starts_at,b.ends_at,'cancelled',b.booking_source) returning id into new_id;
  if not exists(select 1 from public.booking_financials where booking_id=new_id and deposit_required and deposit_percent=100 and deposit_amount=0) then raise exception 'New booking did not inherit full advance requirement';end if;
  select updated_at into v from public.booking_financials where booking_id=b.id;
- perform public.save_booking_financials(b.id,'no_show',20,true,true,current_date,false,null,v,100);
+ perform public.save_booking_financials(b.id,'no_show',20,true,true,current_date,false,null,v,100,'mbway',null);
  if not exists(select 1 from public.booking_financials where booking_id=b.id and deposit_amount=20 and balance_amount=0 and attendance='no_show') then raise exception 'Full advance wrong';end if;
  select updated_at into v from public.booking_financials where booking_id=b.id;
- perform public.save_booking_financials(b.id,'attended',20,true,true,current_date,true,current_date,v,100);
+ perform public.save_booking_financials(b.id,'attended',20,true,true,current_date,true,current_date,v,100,'mbway',null);
  if (select sum(amount) from public.booking_payment_entries where booking_id=b.id)<>20 then raise exception 'Full advance counted twice';end if;
  perform set_config('request.jwt.claim.sub',client_id::text,true);blocked:=false;
  begin perform public.save_customer_private_profile(test_phone,'Client note','full',null);exception when insufficient_privilege then blocked:=true;end;

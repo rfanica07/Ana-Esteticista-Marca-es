@@ -33,16 +33,18 @@ export function revenueArea(service){
 const one=value=>Array.isArray(value)?value[0]:value;
 export function revenueSummary(entries,period,today=lisbonDay(new Date())){
  const areas=new Map(revenueAreas.map(name=>[name,0])),days=new Map(),missed=new Map();
+ const methods=new Map([['cash',0],['mbway',0],['unknown',0]]),lifetimeMethods=new Map(methods);
  let total=0,lifetime=0,missedTotal=0;
  for(const entry of entries){
   const cents=Math.round(Number(entry.amount)*100);
   if(!Number.isFinite(cents))throw Error('Há um valor de pagamento inválido.');
   if(entry.received_on>today)continue;
-  lifetime+=cents;
+  const method=['cash','mbway'].includes(entry.payment_method)?entry.payment_method:'unknown';
+  lifetime+=cents;lifetimeMethods.set(method,lifetimeMethods.get(method)+cents);
   if(entry.received_on<period.start||entry.received_on>period.end)continue;
   const booking=one(entry.bookings),financial=one(booking?.booking_financials),service=one(booking?.services);
   const area=revenueArea(service);
-  total+=cents;areas.set(area,areas.get(area)+cents);
+  total+=cents;methods.set(method,methods.get(method)+cents);areas.set(area,areas.get(area)+cents);
   days.set(entry.received_on,(days.get(entry.received_on)||0)+cents);
   if(financial?.attendance==='no_show'&&entry.payment_part==='deposit'){
    missedTotal+=cents;
@@ -51,6 +53,7 @@ export function revenueSummary(entries,period,today=lisbonDay(new Date())){
   }
  }
  return {total:total/100,lifetime:lifetime/100,missedTotal:missedTotal/100,
+  methods:[...methods].map(([method,cents])=>({method,amount:cents/100,lifetime:lifetimeMethods.get(method)/100})),
   areas:[...areas].map(([name,cents])=>({name,amount:cents/100})),
   days:[...days].sort(([a],[b])=>b.localeCompare(a)).filter(([,cents])=>cents!==0).map(([day,cents])=>({day,amount:cents/100})),
   missed:[...missed.values()].filter(item=>item.cents!==0).sort((a,b)=>(b.starts_at||'').localeCompare(a.starts_at||'')).map(({cents,...item})=>({...item,amount:cents/100}))};
@@ -58,7 +61,7 @@ export function revenueSummary(entries,period,today=lisbonDay(new Date())){
 export async function fetchRevenueEntries(db){
  const snapshot=new Date().toISOString(),items=[];
  for(let offset=0;;offset+=1000){
-  const {data,error}=await db.from('booking_payment_entries').select('id,booking_id,amount,payment_part,received_on,bookings(customer_name,starts_at,services(name,category),booking_financials(attendance))').lte('recorded_at',snapshot).order('recorded_at').order('id').range(offset,offset+999);
+  const {data,error}=await db.from('booking_payment_entries').select('id,booking_id,amount,payment_part,payment_method,received_on,bookings(customer_name,starts_at,services(name,category),booking_financials(attendance))').lte('recorded_at',snapshot).order('recorded_at').order('id').range(offset,offset+999);
   if(error)throw error;
   items.push(...data);if(data.length<1000)return items;
  }
@@ -74,6 +77,8 @@ export function initRevenue({db,doc=document}){
   const summary=revenueSummary(entries,period);
   el('revenueRange').textContent=period.start===period.end?date(period.start):date(period.start)+' → '+date(period.end);
   el('revenueTotal').textContent=money(summary.total);el('revenueLifetime').textContent=money(summary.lifetime);el('revenueMissedTotal').textContent=money(summary.missedTotal);
+  el('revenueMethods').replaceChildren();
+  for(const item of summary.methods){const row=doc.createElement('div');row.className='revenue-area';const name=doc.createElement('span');name.textContent=({cash:'💶 Dinheiro',mbway:'📱 MB WAY',unknown:'Não identificado · registos anteriores'})[item.method];const value=doc.createElement('strong');value.textContent=money(item.amount)+' · Total geral: '+money(item.lifetime);row.append(name,value);el('revenueMethods').append(row)}
   el('revenueAreas').replaceChildren();
   for(const area of summary.areas){if(area.name==='Outros'&&!area.amount)continue;const row=doc.createElement('div');row.className='revenue-area';const name=doc.createElement('span');name.textContent=area.name;const value=doc.createElement('strong');value.textContent=money(area.amount);row.append(name,value);el('revenueAreas').append(row)}
   el('revenueDays').replaceChildren();

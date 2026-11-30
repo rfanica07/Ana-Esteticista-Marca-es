@@ -1,0 +1,34 @@
+begin;
+do $$
+declare staff_id uuid; b uuid; v timestamptz; n integer; blocked boolean; day date:=(now() at time zone 'Europe/Lisbon')::date;
+begin
+ select user_id into staff_id from public.staff limit 1;
+ select id into b from public.bookings where status='confirmed' and starts_at<now() and not exists(select 1 from public.booking_payment_entries e where e.booking_id=bookings.id) limit 1;
+ if b is null then raise exception 'Need an unpaid past booking for rollback test';end if;
+ perform set_config('request.jwt.claim.sub',staff_id::text,true);
+ select updated_at into v from public.booking_financials where booking_id=b;
+ blocked:=false;
+ begin perform public.save_booking_financials(b,'attended',22,false,false,null,true,day,v);exception when others then blocked:=true;end;
+ if not blocked then raise exception 'New money accepted without a method';end if;
+ blocked:=false;
+ begin perform public.save_booking_financials(b,'attended',22,false,false,null,true,day,v,50,null,'invalid');exception when others then blocked:=true;end;
+ if not blocked then raise exception 'Invalid method accepted';end if;
+ perform public.save_booking_financials(b,'unrecorded',22,true,true,day-1,false,null,v,50,'mbway',null);
+ select updated_at into v from public.booking_financials where booking_id=b;
+ perform public.save_booking_financials(b,'attended',22,true,true,day-1,true,day,v,50,'mbway','cash');
+ if not exists(select 1 from public.booking_financials where booking_id=b and deposit_amount=11 and balance_amount=11 and deposit_method='mbway' and balance_method='cash') then raise exception 'Mixed payment methods lost';end if;
+ if (select sum(amount) from public.booking_payment_entries where booking_id=b and payment_method='cash')<>11 or (select sum(amount) from public.booking_payment_entries where booking_id=b and payment_method='mbway')<>11 then raise exception 'Wrong method totals';end if;
+ select count(*) into n from public.booking_payment_entries where booking_id=b;
+ select updated_at into v from public.booking_financials where booking_id=b;
+ perform public.save_booking_financials(b,'attended',22,true,true,day-1,true,day,v,50,'mbway','cash');
+ if (select count(*) from public.booking_payment_entries where booking_id=b)<>n then raise exception 'Duplicate money on repeated save';end if;
+ select updated_at into v from public.booking_financials where booking_id=b;
+ perform public.save_booking_financials(b,'attended',22,true,true,day-1,true,day,v,50,'mbway','mbway');
+ if (select sum(amount) from public.booking_payment_entries where booking_id=b and payment_method='cash')<>0 or (select sum(amount) from public.booking_payment_entries where booking_id=b and payment_method='mbway')<>22 then raise exception 'Method correction did not reverse old method';end if;
+ select updated_at into v from public.booking_financials where booking_id=b;
+ perform public.save_booking_financials(b,'attended',22,true,true,day-1,true,day,v,100,'mbway',null);
+ if not exists(select 1 from public.booking_financials where booking_id=b and deposit_amount=22 and balance_amount=0 and balance_method is null) then raise exception 'Full advance created extra balance';end if;
+ if (select sum(amount) from public.booking_payment_entries where booking_id=b)<>22 then raise exception 'Overall total changed';end if;
+end;$$;
+select 'PASS: methods required; mixed deposit/balance; corrections; no duplicate receipts; full advance. All test writes rolled back.' as result;
+rollback;
