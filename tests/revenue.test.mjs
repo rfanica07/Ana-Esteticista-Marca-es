@@ -43,3 +43,5 @@ test('mixed bundle receipts stay together in combinations and laser bundles rema
  const result=revenueSummary([receipt],revenuePeriod('month','2026-11-24'),'2026-11-30');
  assert.equal(result.total,43.50);assert.equal(result.areas.find(x=>x.name==='Combinações').amount,43.50);
 });
+
+test('cash, MB WAY and unidentified reconcile with period and lifetime totals including corrections',()=>{const entries=[{amount:10,payment_method:'cash',received_on:'2026-11-29'},{amount:15,payment_method:'mbway',received_on:'2026-11-30'},{amount:5,payment_method:null,received_on:'2026-11-30'},{amount:-10,payment_method:'cash',received_on:'2026-11-29'},{amount:10,payment_method:'mbway',received_on:'2026-11-29'}];const s=revenueSummary(entries,{start:'2026-11-30',end:'2026-11-30'},'2026-11-30');assert.equal(s.total,20);assert.equal(s.lifetime,30);assert.deepEqual(s.methods,[{method:'cash',amount:0,lifetime:0},{method:'mbway',amount:15,lifetime:25},{method:'unknown',amount:5,lifetime:5}]);assert.equal(s.methods.reduce((n,x)=>n+x.amount,0),s.total)});
