@@ -9,7 +9,7 @@ import {initAgendaTools,rescheduleControls,refreshNotificationHealth} from './ag
 import {db,bindLogin,recoveryLink,currentUser,message,registerWorker,enablePush,signOutDevice,devicePushState} from './backend.js?v=20261125-push-recovery';
 import {appInvitationControls} from './app-invitation.js?v=20261122-invite';
 import {followUpControls,followUpBookings,bookingStage,customerConfirmationControls} from './follow-up.js?v=20261130-combinations';
-import {initManualBookings} from './admin-create.js?v=20261125-rebook';
+import {initManualBookings} from './admin-create.js?v=20261130-duration';
 import {lisbonDay,hour,fullDate,internationalPhone,pendingBookings,dayBookings} from './agenda.js?v=20261124-day';
 let authorized = false;
 let pushHealth,staffUserId=null,cancelledRenderKey=null;

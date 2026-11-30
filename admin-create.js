@@ -1,4 +1,5 @@
 export async function initManualBookings({db,onSaved,isKnownContact=()=>false,getClientHistory=()=>'',getClosedReason=()=>null}) {
+ const duration=n=>n>=60?Math.floor(n/60)+':'+String(n%60).padStart(2,'0')+'h':n+' min';
  const el=id=>document.getElementById(id);
  const form=el('manualForm'),fields=el('manualFields'),service=el('manualService'),day=el('manualDay'),time=el('manualTime'),submit=el('manualSubmit');
  const status=text=>{el('manualStatus').textContent=text};
@@ -99,7 +100,7 @@ export async function initManualBookings({db,onSaved,isKnownContact=()=>false,ge
   const {data,error}=await db.from('services').select('id,name,category,minutes,price').order('category').order('name');
   if(error)throw error;
   const first=document.createElement('option');first.value='';first.textContent='Escolha o serviço';service.replaceChildren(first);
-  for(const item of data){const option=document.createElement('option');option.value=item.id;option.textContent=item.category+' · '+item.name+' · '+item.minutes+' min · '+new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'}).format(item.price);service.append(option)}
+  for(const item of data){const option=document.createElement('option');option.value=item.id;option.textContent=item.category+' · '+item.name+' · '+duration(item.minutes)+' · '+new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'}).format(item.price);service.append(option)}
   fields.disabled=false;time.disabled=true;submit.disabled=true;
   status(data.length?'Escolha o serviço e os dados da cliente.':'Ainda não existem serviços configurados.');
  }catch{status('Não foi possível carregar os serviços. Atualize a página para tentar novamente.')}
