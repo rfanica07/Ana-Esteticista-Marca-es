@@ -42,7 +42,16 @@ const services=[
 {id:'laser-bracos',category:'Laser',name:'Braços',minutes:15,price:15},
 {id:'laser-buco',category:'Laser',name:'Buço',minutes:5,price:10},
 {id:'laser-corpo',category:'Laser',name:'Corpo todo',minutes:60,price:50},
-{id:'laser-virilha',category:'Laser',name:'Virilha total',minutes:10,price:20}
+{id:'laser-virilha',category:'Laser',name:'Virilha total',minutes:10,price:20},
+{id:'buco-sobrancelhas',category:'Rosto',name:'Buço e sobrancelhas',minutes:10,price:7.5},
+{id:'combo-verniz-pedicure',category:'Combinações',name:'Verniz de gel (mãos) + pedicure',minutes:90,price:36},
+{id:'combo-verniz-pedicure-buco-sobrancelhas',category:'Combinações',name:'Verniz de gel (mãos) + pedicure + buço e sobrancelhas',minutes:120,price:43.5},
+{id:'combo-verniz-buco-sobrancelhas',category:'Combinações',name:'Verniz de gel (mãos) + buço e sobrancelhas',minutes:60,price:23.5},
+{id:'combo-pedicure-buco-sobrancelhas',category:'Combinações',name:'Pedicure + buço e sobrancelhas',minutes:60,price:27.5},
+{id:'laser-meia-perna-virilha-total-axilas',category:'Laser',name:'Meia perna + virilha total + axilas',minutes:20,price:35},
+{id:'laser-perna-completa-virilha',category:'Laser',name:'Perna completa + virilha',minutes:20,price:40},
+{id:'laser-perna-completa-virilha-total-axilas',category:'Laser',name:'Perna completa + virilha total + axilas',minutes:45,price:45},
+{id:'laser-virilha-axilas',category:'Laser',name:'Virilha + axilas',minutes:15,price:25}
 ];
 const $=id=>document.getElementById(id);
 const money=n=>new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'}).format(n);
@@ -52,8 +61,8 @@ let category='Mãos',selected=null,time=null;
 function today(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Lisbon',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
 $('date').min=today();
 function renderServices(){
-$('filters').replaceChildren(...['Mãos','Pés','Rosto','Cera','Laser','Todos'].map(c=>{const b=document.createElement('button');b.className='filter'+(c===category?' active':'');b.textContent=c==='Mãos'?'Manicure':c;b.setAttribute('aria-pressed',String(c===category));b.onclick=()=>{category=c;renderServices()};return b}));
-$('services').replaceChildren(...services.filter(s=>category==='Todos'||s.category===category).map(s=>{const b=document.createElement('button');b.className='service';b.setAttribute('aria-pressed',String(selected?.id===s.id));const name=document.createElement('span');name.textContent=s.name;const small=document.createElement('small');small.textContent=s.category+' · '+duration(s.minutes);name.append(small);const price=document.createElement('span');price.className='price';price.textContent=money(s.price);b.append(name,price);b.onclick=()=>{selected=s;time=null;$('result').textContent='Escolha um serviço, um dia e uma hora para preparar o pedido.';renderServices();renderSlots();summary()};return b}));
+$('filters').replaceChildren(...['Mãos','Pés','Rosto','Cera','Laser','Combinações','Todos'].map(c=>{const b=document.createElement('button');b.className='filter'+(c===category?' active':'');b.textContent=c==='Mãos'?'Manicure':c;b.setAttribute('aria-pressed',String(c===category));b.onclick=()=>{category=c;renderServices()};return b}));
+$('services').replaceChildren(...services.filter(s=>category==='Todos'||(category==='Combinações'?(s.category==='Combinações'||(s.category==='Laser'&&s.name.includes('+'))):s.category===category)).sort((a,b)=>category==='Combinações'?Number(b.category==='Combinações')-Number(a.category==='Combinações'):0).map(s=>{const b=document.createElement('button');b.className='service';b.setAttribute('aria-pressed',String(selected?.id===s.id));const name=document.createElement('span');name.textContent=s.name;const small=document.createElement('small');small.textContent=s.category+' · '+duration(s.minutes);name.append(small);const price=document.createElement('span');price.className='price';price.textContent=money(s.price);b.append(name,price);b.onclick=()=>{selected=s;time=null;$('result').textContent='Escolha um serviço, um dia e uma hora para preparar o pedido.';renderServices();renderSlots();summary()};return b}));
 }
 function availableSlots(day,minutes,now=new Date()){
 if(!day||day<today()||![1,2,4,5,6].includes(new Date(day+'T12:00:00').getDay()))return [];

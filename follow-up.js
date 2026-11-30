@@ -3,6 +3,7 @@ import {fullDate,hour,internationalPhone,lisbonDay} from './agenda.js';
 export function serviceEmoji(service={}){
  const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const category=normalize(service.category),name=normalize(service.name);
+ if(category==='combinacoes')return /verniz|gel/.test(name)?'💅':'🦶';
  if(category.includes('laser')||name.includes('laser'))return '✨';
  if(category.includes('cera')||name.includes('cera')||/buco|sobrancelh/.test(name))return '🍯';
  if(category.includes('pes')||name.includes('pedicure'))return '🦶';
@@ -13,6 +14,7 @@ export function serviceEmoji(service={}){
 export function serviceDescription(service={}){
  const name=String(service.name||'Atendimento').trim();
  const normalized=(String(service.category||'')+' '+name).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ if(String(service.category||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()==='combinacoes')return name+' '+serviceEmoji(service);
  let label=name;
  if(normalized.includes('laser')&&!/depila.*laser/.test(normalized.split(' ').slice(1).join(' ')))label='Depilação a laser · '+name;
  else if((normalized.includes('cera')||/buco|sobrancelh/.test(normalized))&&!/depila.*cera/.test(name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()))label='Depilação a cera · '+name;

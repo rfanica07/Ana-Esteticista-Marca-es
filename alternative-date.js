@@ -1,4 +1,4 @@
-import {serviceDescription} from './follow-up.js?v=20261125-direct-confirm';
+import {serviceDescription} from './follow-up.js?v=20261130-combinations';
 import {fullDate,hour,internationalPhone} from './agenda.js';
 export function alternativeDateMessage(booking){return `Olá ${booking.customer_name}! É a Ana Esteticista 🌸
 

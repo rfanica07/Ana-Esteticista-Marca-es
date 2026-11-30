@@ -60,3 +60,9 @@ test('wax and laser keep the complete service name with a trailing emoji',()=>{
  for(const name of ['Buço','Sobrancelhas'])assert.equal(serviceDescription({name,category:'Rosto'}),'Depilação a cera · '+name+' 🍯');
  assert.equal(serviceDescription({name:'Manicure',category:'Mãos'}),'Manicure 💅');
 });
+
+test('mixed combinations keep the complete bundle name without labelling the whole appointment as waxing',()=>{
+ const name='Verniz de gel (mãos) + pedicure + buço e sobrancelhas';
+ assert.equal(serviceDescription({category:'Combinações',name}),name+' 💅');
+ assert.equal(serviceDescription({category:'Combinações',name:'Pedicure + buço e sobrancelhas'}),'Pedicure + buço e sobrancelhas 🦶');
+});

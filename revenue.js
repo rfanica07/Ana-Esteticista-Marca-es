@@ -1,5 +1,5 @@
 import {lisbonDay} from './agenda.js';
-export const revenueAreas=['Laser','Cera','Manicure','Pedicure','Limpeza de pele','Outros'];
+export const revenueAreas=['Laser','Cera','Manicure','Pedicure','Limpeza de pele','Combinações','Outros'];
 const iso=date=>date.toISOString().slice(0,10);
 const shift=(day,days)=>{const date=new Date(day+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+days);return iso(date)};
 export function revenuePeriod(kind,reference){
@@ -22,6 +22,7 @@ export function revenuePeriod(kind,reference){
 export function revenueArea(service){
  const category=(service?.category||'').toLocaleLowerCase('pt-PT');
  const name=(service?.name||'').toLocaleLowerCase('pt-PT');
+ if(category==='combinações')return 'Combinações';
  if(category==='laser')return 'Laser';
  if(category==='cera'||(category==='rosto'&&/buço|sobrancelha/.test(name)))return 'Cera';
  if(category==='mãos')return 'Manicure';
