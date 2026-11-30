@@ -9,7 +9,8 @@ export function paymentAmounts(total,depositReceived,paidInFull,percent=50){
 export const attendanceLabel=value=>({unrecorded:'Presença por registar',attended:'✓ Compareceu / Serviço realizado',no_show:'✕ Faltou'})[value]||'Presença por registar';
 export function financialControls(booking,{db,onSaved}){
  const record=Array.isArray(booking.booking_financials)?booking.booking_financials[0]:booking.booking_financials;
- const root=document.createElement('details');root.className='booking-financials';
+ const container=document.createElement('section');container.className='booking-financial-controls';
+ const root=document.createElement('details');root.className='booking-financials';container.append(root);
  const summary=document.createElement('summary');
  const received=Number(record?.deposit_amount||0)+Number(record?.balance_amount||0);
  const paid=record&&Number(record.service_total)>0&&received>=Number(record.service_total);
@@ -19,7 +20,7 @@ export function financialControls(booking,{db,onSaved}){
  const input=(type,value='')=>{const item=document.createElement('input');item.type=type;item.value=value;return item};
  const label=(text,control)=>{const row=document.createElement('label');row.append(document.createTextNode(text),control);return row};
  const status=document.createElement('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
- if(!record){status.textContent='Não foi possível carregar este registo. Atualize a agenda.';root.append(status);return root}
+ if(!record){status.textContent='Não foi possível carregar este registo. Atualize a agenda.';root.append(status);return container}
  const attendance=document.createElement('select');attendance.setAttribute('aria-label','Presença de '+booking.customer_name);
  for(const [value,text] of [['unrecorded','Por registar'],['attended','✓ Compareceu / Serviço realizado'],['no_show','✕ Faltou']]){const option=document.createElement('option');option.value=value;option.textContent=text;option.disabled=value!=='unrecorded'&&new Date(booking.starts_at)>new Date();attendance.append(option)}
  attendance.value=record.attendance;
@@ -37,18 +38,24 @@ export function financialControls(booking,{db,onSaved}){
  const notice=document.createElement('p');notice.className='muted';notice.textContent='Ao marcar Compareceu / Serviço realizado, o pagamento fica concluído automaticamente: apenas o restante se já recebeu sinal, ou o total se não recebeu. Uma falta mantém o sinal já recebido e não acrescenta pagamentos.';
  const refresh=()=>{if(deposit.checked)required.checked=true;depositRow.hidden=!deposit.checked;depositDate.required=deposit.checked;balanceRow.hidden=!full.checked;balanceDate.required=full.checked;const values=paymentAmounts(total.value,deposit.checked,full.checked,Number(percent.value));preview.textContent='Antecipado ('+percent.value+'%): '+money(paymentAmounts(total.value,true,false,Number(percent.value)).deposit)+' · Recebido: '+money(values.received)+' · Por receber: '+money(values.outstanding)};
  fields.append(label('Presença da cliente',attendance),label('Preço acordado (€)',total),hint,label('Exigir pagamento antecipado nesta marcação',required),label('Valor a pedir antecipadamente',percent),label('💶 Pagamento antecipado recebido',deposit),depositRow,label('✓ Pagamento total concluído',full),balanceRow,preview,notice);
- const save=document.createElement('button');save.type='submit';save.className='primary';save.textContent='Guardar presença e pagamento';fields.append(save);form.append(fields,status);root.append(form);
- attendance.onchange=()=>{if(attendance.value==='attended'){full.checked=true;balanceDate.value=record.balance_received_on||lisbonDay(new Date(booking.starts_at))}else if(record.attendance!=='attended'){full.checked=paid}refresh()};
+ const save=document.createElement('button');save.type='submit';save.className='primary';save.textContent='Guardar presença e pagamento';fields.append(save);form.append(fields);root.append(form);container.append(status);
+ const quick=document.createElement('div');quick.className='actions';
+ const complete=document.createElement('button');complete.type='button';complete.className='primary';complete.textContent=record.attendance==='attended'?'✓ Serviço realizado · Pago':'✓ Compareceu / Serviço realizado';
+ const unavailable=new Date(booking.starts_at)>new Date()||booking.status!=='confirmed';complete.disabled=unavailable||record.attendance==='attended';
+ quick.append(complete);container.prepend(quick);
+ if(unavailable&&record.attendance!=='attended'){const explanation=document.createElement('p');explanation.className='muted';explanation.textContent=new Date(booking.starts_at)>new Date()?'Pode registar a presença a partir da hora da marcação.':'A presença não pode ser registada numa marcação cancelada, recusada ou por aceitar.';quick.append(explanation)}
+ attendance.onchange=()=>{if(attendance.value==='attended'){full.checked=true;balanceDate.value=record.balance_received_on||lisbonDay(new Date(booking.starts_at))}else if(record.attendance!=='attended'){full.checked=paid}refresh();form.dataset.financeDirty='true';form.requestSubmit()};
+ complete.onclick=()=>{attendance.value='attended';attendance.onchange()};
  form.oninput=()=>{form.dataset.financeDirty='true';refresh()};form.onchange=()=>{form.dataset.financeDirty='true';refresh()};
  let busy=false;
  form.onsubmit=async event=>{
-  event.preventDefault();if(busy||!form.reportValidity())return;busy=true;fields.disabled=true;root.setAttribute('aria-busy','true');status.textContent='A guardar…';
+  event.preventDefault();if(busy)return;if(!form.reportValidity()){root.open=true;status.textContent='Reveja os campos assinalados antes de guardar.';return}busy=true;complete.disabled=true;fields.disabled=true;root.setAttribute('aria-busy','true');status.textContent='A guardar…';
   try{
    const {error}=await db.rpc('save_booking_financials',{p_booking:booking.id,p_attendance:attendance.value,p_total:Number(total.value),p_deposit_required:required.checked,p_deposit_received:deposit.checked,p_deposit_date:deposit.checked?depositDate.value:null,p_paid_in_full:full.checked,p_balance_date:full.checked?balanceDate.value:null,p_version:record.updated_at,p_deposit_percent:Number(percent.value)});
    if(error)throw error;
-   form.dataset.financeDirty='false';status.textContent='Presença e pagamento guardados.';await onSaved();
-  }catch(error){status.textContent='Não foi possível guardar: '+error.message}
+   form.dataset.financeDirty='false';status.textContent=attendance.value==='attended'?'✓ Serviço realizado e pagamento guardados. Faturação atualizada.':'Presença e pagamento guardados.';try{await onSaved()}catch{status.textContent+=' Não foi possível atualizar o ecrã. Toque em Atualizar agenda.';complete.disabled=true;save.disabled=true}
+  }catch(error){root.open=true;status.textContent='Não foi possível guardar: '+error.message;complete.disabled=unavailable||record.attendance==='attended'}
   finally{busy=false;fields.disabled=false;root.removeAttribute('aria-busy')}
  };
- refresh();return root;
+ refresh();return container;
 }
