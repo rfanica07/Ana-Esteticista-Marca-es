@@ -35,3 +35,11 @@ test('fetch paginates over 1000 receipts using stable ordering and one snapshot'
  const db={from(name){assert.equal(name,'booking_payment_entries');return {select(){return this},lte(column,value){assert.equal(column,'recorded_at');if(cutoff)assert.equal(value,cutoff);cutoff=value;return this},order(){return this},async range(first,last){calls.push([first,last]);return {data:rows.slice(first,last+1),error:null}}}}};
  const got=await fetchRevenueEntries(db);assert.equal(got.length,1001);assert.deepEqual(calls,[[0,999],[1000,1999]]);
 });
+
+test('mixed bundle receipts stay together in combinations and laser bundles remain in Laser',()=>{
+ assert.equal(revenueArea({category:'Combinações',name:'Verniz de gel (mãos) + pedicure + buço e sobrancelhas'}),'Combinações');
+ assert.equal(revenueArea({category:'Laser',name:'Meia perna + virilha total + axilas'}),'Laser');
+ const receipt=entry('bundle',43.50,'2026-11-24');receipt.bookings.services={category:'Combinações',name:'Verniz de gel (mãos) + pedicure + buço e sobrancelhas'};
+ const result=revenueSummary([receipt],revenuePeriod('month','2026-11-24'),'2026-11-30');
+ assert.equal(result.total,43.50);assert.equal(result.areas.find(x=>x.name==='Combinações').amount,43.50);
+});
